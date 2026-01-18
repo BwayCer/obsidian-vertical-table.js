@@ -1,0 +1,9 @@
+{
+    "id": "obsidian-vertical-table",
+    "name": "Vertical Table",
+    "version": "1.0.0",
+    "minAppVersion": "0.15.0",
+    "description": "把多字的表格改為更好閱讀的直式寫法",
+    "author": "BwayCer <bwaycer@gmail.com>",
+    "isDesktopOnly": false
+}
