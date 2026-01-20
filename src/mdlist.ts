@@ -1,0 +1,217 @@
+import type { propMap, TableCell, TableData } from "./createTable.ts";
+
+import { ListItem, parseOutline } from "./utils/parseMarkdownListAst.ts";
+
+type HeaderInfo = {
+  detailLevel: 0 | 1 | 2;
+  isReversed: boolean;
+  reversedTitleWidth: string | null;
+  widthStyle: string | null;
+  alignStyle: string | null;
+  content: string;
+};
+
+interface ResolvePrepareTableData {
+  isReversed: boolean;
+  columnCount: number;
+  reversedTitleWidth: string | null;
+  widthStyles: Array<string | null>;
+  alignStyles: Array<string | null>;
+  flatData: string[];
+}
+
+export function createMdlistTableData(source: string): TableData {
+  // 1. 解析為類抽象語法樹 (Abstract Syntax Tree)
+  const listItems = parseOutline(source);
+  if (listItems.length === 0) return { columnCount: 0, data: [] };
+
+  // 2. 準備資料
+  const {
+    isReversed,
+    columnCount: origColumnCount,
+    reversedTitleWidth,
+    widthStyles,
+    alignStyles,
+    flatData,
+  } = resolvePrepareTableData(listItems);
+
+  // 3. generateTableData()
+  const columnCount = isReversed ? listItems.length : origColumnCount;
+  const rowCount = isReversed ? origColumnCount : listItems.length;
+  const cellData: TableCell[] = [];
+  for (let rowIdx = 0; rowIdx < rowCount; rowIdx++) {
+    for (let colIdx = 0; colIdx < columnCount; colIdx++) {
+      const isZeroOfCol = colIdx === 0;
+      const isZeroOfRow = rowIdx === 0;
+      const flatIndex = isReversed
+        ? colIdx * rowCount + rowIdx
+        : rowIdx * columnCount + colIdx;
+
+      // NOTE:
+      // - 寬度
+      //   - 不是 第一橫列 `isZeroOfRow` 者不需要
+      //   - (0, 0) 格 `isZeroOfCol` 依原設定 `widthStyles[0]`
+      //   - 如果有反轉 `isReversed` 依反轉標題 `reversedTitleWidth`
+      //   - 否則依原設定 `widthStyles[colIdx]`
+      // - 對齊
+      //   - 第一橫列為 `center`
+      //   - 第一直行 `isZeroOfRow` 依 (0, 0) 格 `alignStyles[0]`
+      //   - 如果有反轉 `isReversed` 則直行變橫列 `alignStyles[rowIdx]`
+      //   - 否則 (沒有反轉) 依原設定 `alignStyles[colIdx]`
+      const widthStyle = !isZeroOfRow
+        ? null
+        : isZeroOfCol
+        ? widthStyles[0]
+        : isReversed
+        ? reversedTitleWidth
+        : widthStyles[colIdx];
+      const alignStyle = isZeroOfCol
+        ? "center"
+        : isZeroOfRow
+        ? alignStyles[0]
+        : isReversed
+        ? alignStyles[rowIdx]
+        : alignStyles[colIdx];
+      const style = widthStyle === null && alignStyle === null
+        ? null
+        : new Map() as propMap;
+      if (widthStyle !== null) style!.set("width", widthStyle);
+      if (alignStyle !== null) style!.set("text-align", alignStyle);
+
+      cellData.push({
+        th: isZeroOfCol || isZeroOfRow,
+        content: flatData[flatIndex],
+        attr: null,
+        style,
+      });
+    }
+  }
+
+  return { columnCount, data: cellData };
+}
+
+/**
+ * @throw "<選項>" option format is wrong. (1)
+ */
+function resolvePrepareTableData(
+  listItems: ListItem[],
+): ResolvePrepareTableData {
+  const widthStyles: Array<string | null> = [];
+  const alignStyles: Array<string | null> = [];
+  const flatData: string[] = [];
+
+  // 1. 解析標題
+  const headerListItem = listItems[0];
+  // 主標題
+  const headerInfo = parseHeaderInfo(headerListItem.content);
+  const { isReversed, reversedTitleWidth } = headerInfo;
+  widthStyles.push(headerInfo.widthStyle);
+  alignStyles.push(headerInfo.alignStyle);
+  flatData.push(headerInfo.content);
+  // 其餘標題
+  for (const item of headerListItem.children) {
+    const headerInfo = parseHeaderInfo(item.content);
+    if (headerInfo.detailLevel === 2) {
+      throw new Error(`"${item.content}" option format is wrong. (1)`);
+    }
+    widthStyles.push(headerInfo.widthStyle);
+    alignStyles.push(headerInfo.alignStyle);
+    flatData.push(headerInfo.content);
+  }
+  // 以標題的數量為直行數
+  const columnCount = flatData.length;
+
+  // 2. 壓平內容
+  for (let rowIdx = 1, len = listItems.length; rowIdx < len; rowIdx++) {
+    const listItem = listItems[rowIdx];
+
+    flatData.push(listItem.content);
+
+    const children = listItem.children;
+    // 移除超出數量的, 填充缺少數量的.
+    for (let idx = 0, len = columnCount - 1; idx < len; idx++) {
+      flatData.push(children[idx]?.content ?? "");
+    }
+  }
+
+  return {
+    isReversed,
+    reversedTitleWidth: reversedTitleWidth === null
+      ? null
+      : reversedTitleWidth + "px",
+    columnCount,
+    widthStyles,
+    alignStyles,
+    flatData,
+  };
+}
+
+const headerOptionRegex =
+  /^(?::(For|Rev))?(?::W(\d+))?(?::([CLR])(\d+)?)?(\s+)?/;
+
+/**
+ * @throw "<選項>" option format is wrong. (2)
+ */
+function parseHeaderInfo(itemContent: string): HeaderInfo {
+  const headerInfo: HeaderInfo = {
+    detailLevel: 0,
+    isReversed: false,
+    reversedTitleWidth: null,
+    widthStyle: null,
+    alignStyle: null,
+    content: itemContent,
+  };
+
+  if (itemContent === "" || itemContent.startsWith("::")) return headerInfo;
+
+  const match = itemContent.match(headerOptionRegex);
+  if (!match) return headerInfo;
+
+  const [
+    fullTxt,
+    direction,
+    reversedTitleWidth,
+    alignChar,
+    columnWidth,
+    interval,
+  ] = match;
+  // 如果選項和標題間沒有間隔
+  if (interval === undefined) {
+    throw new Error(`"${itemContent}" option format is wrong. (2)`);
+  }
+
+  headerInfo.content = itemContent.substring(fullTxt.length);
+
+  if (direction !== undefined) {
+    headerInfo.detailLevel = 2;
+    headerInfo.isReversed = direction === "Rev";
+  }
+  if (reversedTitleWidth !== undefined) {
+    headerInfo.detailLevel = 2;
+    headerInfo.reversedTitleWidth = reversedTitleWidth;
+  }
+
+  if (alignChar !== undefined) {
+    headerInfo.detailLevel = 1;
+
+    let align: string;
+    switch (alignChar.toUpperCase()) {
+      case "C":
+        align = "center";
+        break;
+      case "L":
+        align = "left";
+        break;
+      case "R":
+        align = "right";
+        break;
+    }
+    headerInfo.alignStyle = align!;
+
+    if (columnWidth !== undefined) {
+      headerInfo.widthStyle = columnWidth + "px";
+    }
+  }
+
+  return headerInfo;
+}
