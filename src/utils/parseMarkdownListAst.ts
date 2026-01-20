@@ -34,9 +34,34 @@ export function parseOutline(source: string): ListItem[] {
     }
   };
 
+  let level1Indent = -1;
+  let level2Indent = -1;
+
   for (const line of source.split("\n")) {
     const match = line.match(itemRegex);
+    let isNewItemBoundary = false;
+
     if (match) {
+      const indent = match[1].length;
+
+      if (currentIndent === -1) {
+        // First item in the entire list
+        isNewItemBoundary = true;
+        level1Indent = indent;
+      } else if (indent === level1Indent) {
+        // A new top-level (L1) item
+        isNewItemBoundary = true;
+        level2Indent = -1; // Reset L2 indent context
+      } else if (indent > level1Indent && currentIndent === level1Indent) {
+        // First child (L2) of an L1 item
+        isNewItemBoundary = true;
+        level2Indent = indent;
+      } else if (indent === level2Indent) { // A new L2 item, sibling to a previous L2 item
+        isNewItemBoundary = true;
+      }
+    }
+
+    if (match && isNewItemBoundary) {
       finalizeItem();
       currentIndent = match[1].length;
       currentItemLines = [match[2]];
