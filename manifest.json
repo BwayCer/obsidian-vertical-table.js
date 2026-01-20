@@ -3,7 +3,7 @@
     "name": "Vertical Table",
     "version": "1.0.0",
     "minAppVersion": "0.15.0",
-    "description": "把多字的表格改為更好閱讀的直式寫法",
+    "description": "把 Markdown 表格改為更好閱讀的直式排版",
     "author": "BwayCer <bwaycer@gmail.com>",
     "isDesktopOnly": false
 }
