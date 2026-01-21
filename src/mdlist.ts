@@ -192,7 +192,7 @@ function resolvePrepareTableData(
 }
 
 const headerOptionRegex =
-  /^(?::(For|Rev))?(?::Col(\d+))?(?::W(\d+))?(?::Idx(\d+))?(?::([CLR])(\d+)?)?(\s+)?/;
+  /^(?::(Rev))?(?::RT(\d+))?(?::Col(\d+))?(?::Idx(\d+))?(?::([CLR])(\d+)?)?(\s+)?/;
 
 /**
  * @throw "<Content>" option format is wrong.
@@ -206,8 +206,8 @@ function parseHeaderInfo(itemContent: string): HeaderInfo {
   const headerInfo: HeaderInfo = {
     detailLevel: 0,
     isReversed: false,
-    columnTotal: 0,
     reversedTitleWidth: null,
+    columnTotal: 0,
     columnIndex: 0,
     widthStyle: null,
     alignStyle: null,
@@ -228,8 +228,8 @@ function parseHeaderInfo(itemContent: string): HeaderInfo {
   const [
     fullTxt,
     direction,
-    columnTotalTxt,
     reversedTitleWidth,
+    columnTotalTxt,
     columnIndexTxt,
     alignChar,
     columnWidth,
@@ -270,15 +270,15 @@ function parseHeaderInfo(itemContent: string): HeaderInfo {
 
   if (direction !== undefined) {
     headerInfo.detailLevel = 2;
-    headerInfo.isReversed = direction === "Rev";
-  }
-  if (columnTotalTxt !== undefined) {
-    headerInfo.detailLevel = 2;
-    headerInfo.columnTotal = parseInt(columnTotalTxt);
+    headerInfo.isReversed = true;
   }
   if (reversedTitleWidth !== undefined) {
     headerInfo.detailLevel = 2;
     headerInfo.reversedTitleWidth = reversedTitleWidth;
+  }
+  if (columnTotalTxt !== undefined) {
+    headerInfo.detailLevel = 2;
+    headerInfo.columnTotal = parseInt(columnTotalTxt);
   }
 
   return headerInfo;
