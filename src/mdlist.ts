@@ -214,7 +214,12 @@ function parseHeaderInfo(itemContent: string): HeaderInfo {
     content: itemContent,
   };
 
-  if (itemContent === "" || itemContent.startsWith("::")) return headerInfo;
+  if (itemContent === "") {
+    return headerInfo;
+  } else if (itemContent.startsWith("::")) {
+    headerInfo.content = itemContent.substring(1);
+    return headerInfo;
+  }
 
   const match = itemContent.match(headerOptionRegex);
   // 由於全部都選項都是可選, 所以結果變空值.
