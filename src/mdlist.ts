@@ -1,6 +1,9 @@
 import type { propMap, TableCell, TableData } from "./createTable.ts";
 
-import { ListItem, parseOutline } from "./utils/parseMarkdownListAst.ts";
+import {
+  ListItem,
+  parseMarkdownListAst,
+} from "./utils/parseMarkdownListAst.ts";
 
 type HeaderInfo = {
   detailLevel: 0 | 1 | 2;
@@ -24,7 +27,7 @@ interface ResolvePrepareTableData {
 
 export function createMdlistTableData(source: string): TableData {
   // 1. 解析為類抽象語法樹 (Abstract Syntax Tree)
-  const listItems = parseOutline(source);
+  const listItems = parseMarkdownListAst(source);
   if (listItems.length === 0) return { columnCount: 0, data: [] };
 
   // 2. 準備資料

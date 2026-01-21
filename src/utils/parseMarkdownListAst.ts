@@ -4,7 +4,7 @@ export interface ListItem {
   indent: number;
 }
 
-export function parseOutline(source: string): ListItem[] {
+export function parseMarkdownListAst(source: string): ListItem[] {
   const items: { content: string; indent: number }[] = [];
   let currentItemLines: string[] = [];
   let currentIndent = -1;

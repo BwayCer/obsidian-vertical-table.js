@@ -115,15 +115,16 @@ await build({
 
     console.log("[dnt.postBuild] 開始執行 Rollup 編譯 ...");
     {
+      const isDev = isDirectOutput;
       const bundle = await rollup({
         input: "./target/npm/esm/main.js",
         plugins: [
           terser({
-            compress: false, // 不進行壓縮
-            mangle: false, // 不改變變數名稱
+            compress: !isDev, // 是否進行語法壓縮
+            mangle: !isDev, // 是否改變變數名稱
             format: {
-              beautify: true,
-              comments: false, // 移除所有註解
+              beautify: isDev, // 是否對排版美化
+              comments: false, // 是否有註解
               indent_level: 2,
             },
           }),
