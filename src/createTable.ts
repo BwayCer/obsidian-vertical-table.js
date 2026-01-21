@@ -29,8 +29,10 @@ export function createTable(
   const { columnCount, data } = tableData;
   if (columnCount === 0 || data.length === 0) return;
 
+  el.addClass("vertical-table-container");
+
   const table = el.createEl("table");
-  el.addClass("vertical-table");
+  table.addClass("vertical-table");
   let tr: HTMLTableRowElement | null = null;
 
   data.forEach((cell, index) => {

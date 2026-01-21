@@ -74,7 +74,11 @@ export function createMdlistTableData(source: string): TableData {
       const style = widthStyle === null && alignStyle === null
         ? null
         : new Map() as propMap;
-      if (widthStyle !== null) style!.set("width", widthStyle);
+      if (widthStyle !== null) {
+        // 只有 "width" 無法限制 `<pre>` 標籤
+        style!.set("max-width", widthStyle);
+        style!.set("min-width", widthStyle);
+      }
       if (alignStyle !== null) style!.set("text-align", alignStyle);
 
       cellData.push({
