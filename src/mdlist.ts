@@ -89,7 +89,29 @@ export function createMdlistTableData(source: string): TableData {
     }
   }
 
-  return { columnCount, data: cellData };
+  // 4. 特殊功能
+  // 4-1. 如果標題全空白的話就整行移除
+  let columnCount_ = columnCount;
+  let isEmptyFirstColumn = true;
+  for (let idx = 0; idx < origColumnCount; idx++) {
+    if (flatData[idx] !== "") {
+      isEmptyFirstColumn = false;
+      break;
+    }
+  }
+  if (isEmptyFirstColumn) {
+    if (isReversed) {
+      for (let rowIdx = rowCount; rowIdx-- > 0;) {
+        const idx = rowIdx * columnCount;
+        cellData.splice(idx, 1);
+      }
+      columnCount_ -= 1;
+    } else {
+      cellData.splice(0, columnCount);
+    }
+  }
+
+  return { columnCount: columnCount_, data: cellData };
 }
 
 /**
