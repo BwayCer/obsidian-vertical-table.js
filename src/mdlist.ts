@@ -5,7 +5,9 @@ import { ListItem, parseOutline } from "./utils/parseMarkdownListAst.ts";
 type HeaderInfo = {
   detailLevel: 0 | 1 | 2;
   isReversed: boolean;
+  columnTotal: number;
   reversedTitleWidth: string | null;
+  columnIndex: number;
   widthStyle: string | null;
   alignStyle: string | null;
   content: string;
@@ -91,7 +93,8 @@ export function createMdlistTableData(source: string): TableData {
 }
 
 /**
- * @throw "<選項>" option format is wrong. (1)
+ * @throw "<Content>" option format is wrong. (1)
+ * @throw The string "<Content>" index value "<ColumnIndex>" is less than the current value "<RealIdx>"
  */
 function resolvePrepareTableData(
   listItems: ListItem[],
@@ -104,19 +107,36 @@ function resolvePrepareTableData(
   const headerListItem = listItems[0];
   // 主標題
   const headerInfo = parseHeaderInfo(headerListItem.content);
-  const { isReversed, reversedTitleWidth } = headerInfo;
+  const { isReversed, columnTotal, reversedTitleWidth } = headerInfo;
   widthStyles.push(headerInfo.widthStyle);
   alignStyles.push(headerInfo.alignStyle);
   flatData.push(headerInfo.content);
   // 其餘標題
-  for (const item of headerListItem.children) {
-    const headerInfo = parseHeaderInfo(item.content);
-    if (headerInfo.detailLevel === 2) {
-      throw new Error(`"${item.content}" option format is wrong. (1)`);
+  if (columnTotal > 0) {
+    for (let idx = 1; idx < columnTotal; idx++) flatData.push("");
+  } else {
+    let realIdx = 1;
+    for (const item of headerListItem.children) {
+      const headerInfo = parseHeaderInfo(item.content);
+      const { detailLevel, columnIndex } = headerInfo;
+      if (detailLevel === 2) {
+        throw new Error(`"${item.content}" option format is wrong. (1)`);
+      }
+
+      if (columnIndex > 0) {
+        if (realIdx > columnIndex) {
+          throw new Error(
+            `The string "${item.content}" index value "${columnIndex}" is less than the current value "${realIdx}"`,
+          );
+        }
+        for (let idx = realIdx; idx < columnIndex; idx++) flatData.push("");
+      }
+
+      widthStyles.push(headerInfo.widthStyle);
+      alignStyles.push(headerInfo.alignStyle);
+      flatData.push(headerInfo.content);
+      realIdx++;
     }
-    widthStyles.push(headerInfo.widthStyle);
-    alignStyles.push(headerInfo.alignStyle);
-    flatData.push(headerInfo.content);
   }
   // 以標題的數量為直行數
   const columnCount = flatData.length;
@@ -147,16 +167,23 @@ function resolvePrepareTableData(
 }
 
 const headerOptionRegex =
-  /^(?::(For|Rev))?(?::W(\d+))?(?::([CLR])(\d+)?)?(\s+)?/;
+  /^(?::(For|Rev))?(?::Col(\d+))?(?::W(\d+))?(?::Idx(\d+))?(?::([CLR])(\d+)?)?(\s+)?/;
 
 /**
- * @throw "<選項>" option format is wrong. (2)
+ * @throw "<Content>" option format is wrong. (2)
  */
 function parseHeaderInfo(itemContent: string): HeaderInfo {
+  // NOTE:
+  // - `columnTotal` 直欄的數量.
+  //   0 表示沒有, 此表達無意義, 所以將其當 null 使用.
+  // - `columnIndex` 當前引索.
+  //   0 表示首標題, 首標題一定要寫且沒有跳躍其他項目, 使用並無意義, 所以將其當 null 使用.
   const headerInfo: HeaderInfo = {
     detailLevel: 0,
     isReversed: false,
+    columnTotal: 0,
     reversedTitleWidth: null,
+    columnIndex: 0,
     widthStyle: null,
     alignStyle: null,
     content: itemContent,
@@ -170,7 +197,9 @@ function parseHeaderInfo(itemContent: string): HeaderInfo {
   const [
     fullTxt,
     direction,
+    columnTotalTxt,
     reversedTitleWidth,
+    columnIndexTxt,
     alignChar,
     columnWidth,
     interval,
@@ -186,11 +215,19 @@ function parseHeaderInfo(itemContent: string): HeaderInfo {
     headerInfo.detailLevel = 2;
     headerInfo.isReversed = direction === "Rev";
   }
+  if (columnTotalTxt !== undefined) {
+    headerInfo.detailLevel = 2;
+    headerInfo.columnTotal = parseInt(columnTotalTxt);
+  }
   if (reversedTitleWidth !== undefined) {
     headerInfo.detailLevel = 2;
     headerInfo.reversedTitleWidth = reversedTitleWidth;
   }
 
+  if (columnIndexTxt !== undefined) {
+    headerInfo.detailLevel = 1;
+    headerInfo.columnIndex = parseInt(columnIndexTxt);
+  }
   if (alignChar !== undefined) {
     headerInfo.detailLevel = 1;
 
