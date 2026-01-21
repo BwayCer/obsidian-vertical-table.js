@@ -51,8 +51,7 @@ export function createMdlistTableData(source: string): TableData {
 
       // NOTE:
       // - 寬度
-      //   - 不是 第一橫列 `isZeroOfRow` 者不需要
-      //   - (0, 0) 格 `isZeroOfCol` 依原設定 `widthStyles[0]`
+      //   - 第一直行 `isZeroOfCol` 依原設定 `widthStyles[0]`
       //   - 如果有反轉 `isReversed` 依反轉標題 `reversedTitleWidth`
       //   - 否則依原設定 `widthStyles[colIdx]`
       // - 對齊
@@ -60,16 +59,14 @@ export function createMdlistTableData(source: string): TableData {
       //   - 第一直行 `isZeroOfRow` 依 (0, 0) 格 `alignStyles[0]`
       //   - 如果有反轉 `isReversed` 則直行變橫列 `alignStyles[rowIdx]`
       //   - 否則 (沒有反轉) 依原設定 `alignStyles[colIdx]`
-      const widthStyle = !isZeroOfRow
-        ? null
-        : isZeroOfCol
+      const widthStyle = isZeroOfCol
         ? widthStyles[0]
         : isReversed
         ? reversedTitleWidth
         : widthStyles[colIdx];
-      const alignStyle = isZeroOfCol
+      const alignStyle = isZeroOfRow
         ? "center"
-        : isZeroOfRow
+        : isZeroOfCol
         ? alignStyles[0]
         : isReversed
         ? alignStyles[rowIdx]
@@ -115,7 +112,7 @@ export function createMdlistTableData(source: string): TableData {
 }
 
 /**
- * @throw "<Content>" option format is wrong. (1)
+ * @throw Title "<Content>" use options for the first title.
  * @throw The string "<Content>" index value "<ColumnIndex>" is less than the current value "<RealIdx>"
  */
 function resolvePrepareTableData(
@@ -142,7 +139,9 @@ function resolvePrepareTableData(
       const headerInfo = parseHeaderInfo(item.content);
       const { detailLevel, columnIndex } = headerInfo;
       if (detailLevel === 2) {
-        throw new Error(`"${item.content}" option format is wrong. (1)`);
+        throw new Error(
+          `Title "${item.content}" use options for the first title.`,
+        );
       }
 
       if (columnIndex > 0) {
@@ -192,7 +191,7 @@ const headerOptionRegex =
   /^(?::(For|Rev))?(?::Col(\d+))?(?::W(\d+))?(?::Idx(\d+))?(?::([CLR])(\d+)?)?(\s+)?/;
 
 /**
- * @throw "<Content>" option format is wrong. (2)
+ * @throw "<Content>" option format is wrong.
  */
 function parseHeaderInfo(itemContent: string): HeaderInfo {
   // NOTE:
@@ -214,7 +213,8 @@ function parseHeaderInfo(itemContent: string): HeaderInfo {
   if (itemContent === "" || itemContent.startsWith("::")) return headerInfo;
 
   const match = itemContent.match(headerOptionRegex);
-  if (!match) return headerInfo;
+  // 由於全部都選項都是可選, 所以結果變空值.
+  if (!match || match[0] === "") return headerInfo;
 
   const [
     fullTxt,
@@ -226,25 +226,12 @@ function parseHeaderInfo(itemContent: string): HeaderInfo {
     columnWidth,
     interval,
   ] = match;
-  // 如果選項和標題間沒有間隔
-  if (interval === undefined) {
-    throw new Error(`"${itemContent}" option format is wrong. (2)`);
+  // 如果選項和標題間沒有間隔 (排除只有選項的狀況)
+  if (interval === undefined && match[0] !== itemContent) {
+    throw new Error(`"${itemContent}" option format is wrong.`);
   }
 
   headerInfo.content = itemContent.substring(fullTxt.length);
-
-  if (direction !== undefined) {
-    headerInfo.detailLevel = 2;
-    headerInfo.isReversed = direction === "Rev";
-  }
-  if (columnTotalTxt !== undefined) {
-    headerInfo.detailLevel = 2;
-    headerInfo.columnTotal = parseInt(columnTotalTxt);
-  }
-  if (reversedTitleWidth !== undefined) {
-    headerInfo.detailLevel = 2;
-    headerInfo.reversedTitleWidth = reversedTitleWidth;
-  }
 
   if (columnIndexTxt !== undefined) {
     headerInfo.detailLevel = 1;
@@ -270,6 +257,19 @@ function parseHeaderInfo(itemContent: string): HeaderInfo {
     if (columnWidth !== undefined) {
       headerInfo.widthStyle = columnWidth + "px";
     }
+  }
+
+  if (direction !== undefined) {
+    headerInfo.detailLevel = 2;
+    headerInfo.isReversed = direction === "Rev";
+  }
+  if (columnTotalTxt !== undefined) {
+    headerInfo.detailLevel = 2;
+    headerInfo.columnTotal = parseInt(columnTotalTxt);
+  }
+  if (reversedTitleWidth !== undefined) {
+    headerInfo.detailLevel = 2;
+    headerInfo.reversedTitleWidth = reversedTitleWidth;
   }
 
   return headerInfo;
