@@ -2,4 +2,12 @@
   &-container {
     overflow: auto;
   }
+
+  & > tr > th,
+  & > tr > td {
+    // 一般文字會以段落 p 標籤包裹, 無法移除只好把它樣式刷掉.
+    & > p {
+      margin: initial;
+    }
+  }
 }
